@@ -2,7 +2,7 @@
 
 Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 2** — findings load into an in-memory repository at startup (search/API/UI still pending).
+This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 3** — shared search service over the in-memory repository (REST/MCP/UI still pending).
 
 ## Prerequisites
 
@@ -59,6 +59,15 @@ Single package:
 - Absolute http(s) URLs become `safeSourceUrl`; other schemes/values stay as text only.
 - Near-duplicate observations are retained and flagged via `possibleDuplicateIds` + a `possible_duplicate` warning (audit heuristic: trimmed type/entity, URL without `utm_` / trailing slash, UTC instant, original case value, notes). This is not evidence identity and never merges rows.
 - Override dataset path with `FINDINGS_PATH` if needed.
+
+## Search semantics (Milestone 3)
+
+- Whole-query literal substring over **entity** and **notes** (no multi-term AND, no stemming/translation/fuzzy).
+- Case-insensitive Unicode matching; optional accent folding (e.g. `ookull` ≈ `Öökull`) as retrieval convenience only.
+- Ranking: exact entity → entity prefix → entity substring → notes; accent-sensitive before accent-folded within a class; then `observedAt` descending, then `id`.
+- Empty/whitespace query browses all findings (filters still apply). Default page size 50, max 100.
+- Match spans are UTF-16 offsets into the original display strings (not into folded text).
+- Limitation: English `phishing` does not match Estonian `õngitsus`.
 
 ## Stack
 
