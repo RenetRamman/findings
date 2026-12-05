@@ -26,7 +26,7 @@ describe("foldAccents / indexText", () => {
     );
   });
 
-  it("matches decomposed Unicode against composed queries", () => {
+  it("matches decomposed Unicode as accent-sensitive exact with full grapheme spans", () => {
     const decomposed = "O\u0308o\u0308kull"; // Öökull in NFD
     const indexed = indexText(decomposed);
     const query = normalizeQuery("öökull");
@@ -37,7 +37,8 @@ describe("foldAccents / indexText", () => {
       query.accentFolded,
     );
 
-    expect(match).not.toBeNull();
+    expect(match?.kind).toBe("exact");
+    expect(match?.span.accentSensitive).toBe(true);
     expect(indexed.original.slice(match!.span.start, match!.span.end)).toBe(
       decomposed,
     );
@@ -53,5 +54,24 @@ describe("foldAccents / indexText", () => {
       query.accentFolded,
     );
     expect(match?.span.accentSensitive).toBe(true);
+  });
+
+  it("prefers a folded prefix over an accent-sensitive substring", () => {
+    // Accent-sensitive finds ASCII "ookull" later in the string (substring),
+    // while accent-folded matches the leading "Öökull" as a prefix.
+    const indexed = indexText("Öökull and ookull");
+    const query = normalizeQuery("ookull");
+    const match = matchIndexedText(
+      "entity",
+      indexed,
+      query.caseFolded,
+      query.accentFolded,
+    );
+
+    expect(match?.kind).toBe("prefix");
+    expect(match?.span.accentSensitive).toBe(false);
+    expect(indexed.original.slice(match!.span.start, match!.span.end)).toBe(
+      "Öökull",
+    );
   });
 });
