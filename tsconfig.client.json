@@ -8,5 +8,7 @@
     "types": ["vite/client"],
     "noEmit": true
   },
-  "include": ["src/client/**/*", "src/lib/**/*"]
+  "include": ["src/client/**/*", "src/lib/app-info.ts", "src/lib/findings/types.ts"],
+  "exclude": ["src/**/*.test.ts"]
 }
+

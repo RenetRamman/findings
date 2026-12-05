@@ -2,7 +2,7 @@
 
 Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 1 bootstrap** (tooling and shells only).
+This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 2** — findings load into an in-memory repository at startup (search/API/UI still pending).
 
 ## Prerequisites
 
@@ -23,8 +23,10 @@ Place the supplied dataset at `data/findings.json` (already present in this work
 npm run dev
 ```
 
-- API / future MCP: `http://127.0.0.1:3000`
-- Vite UI (proxies `/api`, `/mcp`, `/health`): `http://127.0.0.1:5173`
+- Vite UI (use this in development): `http://127.0.0.1:5173` — proxies `/api`, `/mcp`, `/health` to the API
+- API / health: `http://127.0.0.1:3000/health`
+
+The Express process does not serve the React source in development. Open the Vite URL for the UI. After `npm run build`, `npm start` serves the built UI from the same origin as the API.
 
 Or run sides separately: `npm run dev:server`, `npm run dev:client`.
 
@@ -43,13 +45,22 @@ Production start after build: `npm start` (serves API and built UI from `dist/`)
 
 Single package:
 
-- `src/server` — Express HTTP server
+- `src/server` — Express HTTP server (loads findings at startup)
 - `src/client` — React + Vite UI
-- `src/lib` — shared logic (search/repository will live here)
+- `src/lib/findings` — validation, normalization, in-memory repository
 - `data/findings.json` — immutable input evidence
 - `docs/` — assignment, audit, architecture, milestones
 
-## Stack (pinned for Milestone 1)
+## Data handling (Milestone 2)
+
+- Validate with Zod; fail startup on unsupported/malformed input rather than dropping rows.
+- Preserve original fields; derived display/search values are separate (`entity` trimmed, types/case IDs normalized, timestamps as UTC ISO).
+- Conflicting source IDs (`F-10578`, `F-10401`) get unique application IDs (`…#1`, `…#2`); bare source ID lookup is ambiguous.
+- Absolute http(s) URLs become `safeSourceUrl`; other schemes/values stay as text only.
+- Near-duplicate observations are retained and flagged via `possibleDuplicateIds` + a `possible_duplicate` warning (audit heuristic: trimmed type/entity, URL without `utm_` / trailing slash, UTC instant, original case value, notes). This is not evidence identity and never merges rows.
+- Override dataset path with `FINDINGS_PATH` if needed.
+
+## Stack
 
 - Express 5, React 19, Vite, Zod, Vitest, TypeScript (strict)
 - MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `express`, `node`) targeting protocol revision **2026-07-28** (wired in a later milestone)

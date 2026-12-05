@@ -3,17 +3,17 @@
 Use this as a working checklist, not a prescribed commit count. Review and test each increment before committing. Do not squash commits. Suggested commit messages are examples only.
 
 ## 1. Bootstrap
-- [ ] Review assignment, audit and architecture with developer; place unchanged findings.json in data/.
-- [ ] Verify runtime, framework and official MCP SDK compatibility with revision 2026-07-28 before committing to dependencies.
-- [ ] Initialize Git, TypeScript, package scripts, lint/format/test tooling and minimal server/frontend structure. Add appropriate ignore files and lockfile.
-- [ ] Verify basic build/test commands. Suggested commit: `chore: initialize findings explorer`.
+- [x] Review assignment, audit and architecture with developer; place unchanged findings.json in data/.
+- [x] Verify runtime, framework and official MCP SDK compatibility with revision 2026-07-28 before committing to dependencies.
+- [x] Initialize Git, TypeScript, package scripts, lint/format/test tooling and minimal server/frontend structure. Add appropriate ignore files and lockfile.
+- [x] Verify basic build/test commands. Suggested commit: `chore: initialize findings explorer`.
 
 ## 2. Data boundary and repository
-- [ ] Validate JSON structure and supported irregularities; preserve original records.
-- [ ] Normalize timestamps, case associations, type labels and safe URLs; flag conflicts.
-- [ ] Generate deterministic unique IDs and handle ambiguous source IDs explicitly.
-- [ ] Test all 1,032 records retained, 1,030 source IDs, 40 cases, null/missing notes, unsafe URLs and ID conflicts.
-- [ ] Decide whether duplicate indicators are worthwhile; do not deduplicate destructively.
+- [x] Validate JSON structure and supported irregularities; preserve original records.
+- [x] Normalize timestamps, case associations, type labels and safe URLs; flag conflicts.
+- [x] Generate deterministic unique IDs and handle ambiguous source IDs explicitly.
+- [x] Test all 1,032 records retained, 1,030 source IDs, 40 cases, null/missing notes, unsafe URLs and ID conflicts.
+- [x] Decide whether duplicate indicators are worthwhile; do not deduplicate destructively.
 Suggested commit: `feat: load and normalize findings without losing evidence`.
 
 ## 3. Shared search service
