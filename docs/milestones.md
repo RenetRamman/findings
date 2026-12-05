@@ -17,9 +17,9 @@ Use this as a working checklist, not a prescribed commit count. Review and test 
 Suggested commit: `feat: load and normalize findings without losing evidence`.
 
 ## 3. Shared search service
-- [ ] Implement Unicode-aware lexical search, case/type filters, deterministic ranking and bounded pagination.
-- [ ] Implement finding lookup and case listing; decide original-text match span contract.
-- [ ] Test exact/prefix/substring ranking, partial technical identifiers, punctuation, empty query, mixed case, Estonian accents, decomposed Unicode, null notes, invalid filters and stable ordering.
+- [x] Implement Unicode-aware lexical search, case/type filters, deterministic ranking and bounded pagination.
+- [x] Implement finding lookup and case listing; decide original-text match span contract.
+- [x] Test exact/prefix/substring ranking, partial technical identifiers, punctuation, empty query, mixed case, Estonian accents, decomposed Unicode, null notes, invalid filters and stable ordering.
 Suggested commit: `feat: add deterministic findings search`.
 
 ## 4. REST API
