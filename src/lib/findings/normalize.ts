@@ -52,7 +52,10 @@ export function inferTypeFromEntity(entity: string): FindingType | null {
   if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) {
     return "ip";
   }
-  if (value.includes("@") && !/\s/.test(value)) {
+  // Require a local part, @, and a dotted domain — not merely any "@".
+  if (
+    /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(value)
+  ) {
     return "email";
   }
   if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value)) {
@@ -75,18 +78,50 @@ export function normalizeCaseIds(
   }
 
   const values = Array.isArray(caseId) ? caseId : [caseId];
-  const caseIds = values.map((value) => value.trim().toUpperCase());
+  const caseIds = values
+    .map((value) => value.trim().toUpperCase())
+    .filter((value) => value.length > 0);
+
+  if (caseIds.length === 0) {
+    warnings.push({
+      code: "unassigned_case",
+      message: "Finding has no case assignment.",
+    });
+  }
+
   return { caseIds, warnings };
 }
+
+/** ISO-8601 instant with explicit timezone (Z or ±HH:MM / ±HHMM). */
+const OBSERVED_AT_STRING =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}:?\d{2})$/;
 
 export function normalizeObservedAt(
   observedAt: string | number,
 ): string {
-  const date =
-    typeof observedAt === "number"
-      ? new Date(observedAt)
-      : new Date(observedAt);
+  if (typeof observedAt === "number") {
+    if (!Number.isFinite(observedAt)) {
+      throw new Error(
+        `Unsupported observedAt value: ${JSON.stringify(observedAt)}`,
+      );
+    }
+    const date = new Date(observedAt);
+    if (Number.isNaN(date.getTime())) {
+      throw new Error(
+        `Unsupported observedAt value: ${JSON.stringify(observedAt)}`,
+      );
+    }
+    return date.toISOString();
+  }
 
+  const match = OBSERVED_AT_STRING.exec(observedAt);
+  if (!match) {
+    throw new Error(
+      `Unsupported observedAt value: ${JSON.stringify(observedAt)}`,
+    );
+  }
+
+  const date = new Date(observedAt);
   if (Number.isNaN(date.getTime())) {
     throw new Error(
       `Unsupported observedAt value: ${JSON.stringify(observedAt)}`,

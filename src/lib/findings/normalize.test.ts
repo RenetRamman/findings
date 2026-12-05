@@ -40,6 +40,9 @@ describe("inferTypeFromEntity", () => {
     ).toBe("wallet");
     expect(inferTypeFromEntity("Öökull")).toBeNull();
     expect(inferTypeFromEntity("pixel_ember17")).toBeNull();
+    expect(inferTypeFromEntity("@")).toBeNull();
+    expect(inferTypeFromEntity("@host")).toBeNull();
+    expect(inferTypeFromEntity("https://user@host.test/path")).toBeNull();
   });
 });
 
@@ -53,6 +56,12 @@ describe("normalizeCaseIds", () => {
     expect(normalizeCaseIds(null).caseIds).toEqual([]);
     expect(normalizeCaseIds(null).warnings[0]?.code).toBe("unassigned_case");
   });
+
+  it("treats blank case strings as unassigned", () => {
+    expect(normalizeCaseIds("   ").caseIds).toEqual([]);
+    expect(normalizeCaseIds("   ").warnings[0]?.code).toBe("unassigned_case");
+    expect(normalizeCaseIds(["", "  ", "c-101"]).caseIds).toEqual(["C-101"]);
+  });
 });
 
 describe("normalizeObservedAt", () => {
@@ -65,8 +74,13 @@ describe("normalizeObservedAt", () => {
     );
   });
 
-  it("rejects unsupported values", () => {
+  it("rejects local, partial, and unparseable timestamps", () => {
     expect(() => normalizeObservedAt("not-a-date")).toThrow(/Unsupported/);
+    expect(() => normalizeObservedAt("2026-09-10T14:11:30")).toThrow(
+      /Unsupported/,
+    );
+    expect(() => normalizeObservedAt("2026")).toThrow(/Unsupported/);
+    expect(() => normalizeObservedAt("2026-09-10")).toThrow(/Unsupported/);
   });
 });
 
