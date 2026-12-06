@@ -2,7 +2,7 @@
 
 Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 4** — REST API over the shared search service (MCP/UI still pending).
+This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 5** — REST + MCP over the shared search service (UI still pending).
 
 ## Prerequisites
 
@@ -86,7 +86,27 @@ Error responses use `{ error: { code, message, ... } }` without stack traces:
 
 Suffixed IDs contain `#` — clients must request them percent-encoded (e.g. `/api/findings/F-10578%231`).
 
+## MCP (Milestone 5)
+
+Endpoint: **`/mcp`** (Streamable HTTP).
+
+| Tool | Purpose |
+|---|---|
+| `search_findings` | Free-text search / browse (`q`, optional `type`, `caseId`, `limit`, `offset`) |
+| `get_finding` | Detail by application `id` |
+| `list_cases` | Normalized cases with counts |
+
+**Transport / lifecycle choices**
+
+- Official MCP TypeScript SDK **v2** `createMcpHandler` serves protocol revision **2026-07-28** per request (stateless factory; also accepts legacy clients by default).
+- Mounted on Express with `toNodeHandler` from `@modelcontextprotocol/node`.
+- Localhost **Host** and **Origin** validation sit in front of `/mcp` (DNS rebinding protection for the demo bind).
+- Tools close over the same in-memory `FindingsService` as REST.
+- Tool descriptions warn that notes/entities are **untrusted evidence**, not instructions; results include an `evidenceWarning` field. This cannot force downstream clients to treat the data safely.
+
+Example client pin (SDK): `versionNegotiation: { mode: { pin: '2026-07-28' } }` or `mode: 'auto'`.
+
 ## Stack
 
 - Express 5, React 19, Vite, Zod, Vitest, TypeScript (strict)
-- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `express`, `node`) targeting protocol revision **2026-07-28** (wired in a later milestone)
+- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `express`, `node`, `client` for tests) targeting protocol revision **2026-07-28**

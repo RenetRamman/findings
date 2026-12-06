@@ -1,3 +1,9 @@
+import {
+  localhostHostValidation,
+  localhostOriginValidation,
+} from "@modelcontextprotocol/express";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import type { createMcpHandler } from "@modelcontextprotocol/server";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import {
   AmbiguousFindingIdError,
@@ -10,9 +16,18 @@ import {
   toPublicSearchResponse,
 } from "./serialize.js";
 
+type McpHandler = ReturnType<typeof createMcpHandler>;
+
 export type AppOptions = {
   service: FindingsService;
   health?: Record<string, unknown>;
+  /** When set, serves Streamable HTTP MCP at `/mcp`. */
+  mcpHandler?: McpHandler;
+  /**
+   * Apply localhost Host/Origin guards in front of `/mcp`.
+   * Defaults to true (appropriate for the demo's 127.0.0.1 bind).
+   */
+  mcpLocalhostGuards?: boolean;
 };
 
 function firstQueryValue(value: unknown): string | undefined {
@@ -40,7 +55,12 @@ function parseOptionalInt(
 }
 
 export function createApp(options: AppOptions): Express {
-  const { service, health = {} } = options;
+  const {
+    service,
+    health = {},
+    mcpHandler,
+    mcpLocalhostGuards = true,
+  } = options;
   const app = express();
 
   app.disable("x-powered-by");
@@ -48,6 +68,28 @@ export function createApp(options: AppOptions): Express {
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", ...health });
   });
+
+  if (mcpHandler) {
+    const mcpNodeHandler = toNodeHandler(mcpHandler);
+    const mcpMiddleware = (
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      void mcpNodeHandler(req, res).catch(next);
+    };
+
+    if (mcpLocalhostGuards) {
+      app.all(
+        "/mcp",
+        localhostHostValidation(),
+        localhostOriginValidation(),
+        mcpMiddleware,
+      );
+    } else {
+      app.all("/mcp", mcpMiddleware);
+    }
+  }
 
   app.get("/api/cases", (_req, res) => {
     res.json({ cases: service.listCases() });

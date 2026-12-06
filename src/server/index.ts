@@ -9,6 +9,7 @@ import {
 } from "../lib/findings/index.js";
 import { createApp } from "./app.js";
 import { loadFindingsRepository } from "./load-findings.js";
+import { createFindingsMcpHandler } from "./mcp.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 3000);
@@ -23,9 +24,11 @@ const CLIENT_DIST = path.resolve(__dirname, "../../dist/client");
 async function main(): Promise<void> {
   const repository = await loadFindingsRepository(FINDINGS_PATH);
   const service = createFindingsService(repository);
+  const mcpHandler = createFindingsMcpHandler(service);
 
   const app = createApp({
     service,
+    mcpHandler,
     health: {
       name: APP_NAME,
       version: APP_VERSION,
