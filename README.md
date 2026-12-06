@@ -2,7 +2,7 @@
 
 Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 3** — shared search service over the in-memory repository (REST/MCP/UI still pending).
+This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 4** — REST API over the shared search service (MCP/UI still pending).
 
 ## Prerequisites
 
@@ -68,6 +68,23 @@ Single package:
 - Empty/whitespace query browses all findings (filters still apply). Default page size 50, max 100.
 - Match spans are UTF-16 offsets into the original display strings (not into folded text).
 - Limitation: English `phishing` does not match Estonian `õngitsus`.
+
+## REST API (Milestone 4)
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/findings?q=&type=&caseId=&limit=&offset=` | Search / browse |
+| `GET` | `/api/findings/:id` | Detail by application ID |
+| `GET` | `/api/cases` | Normalized case list with counts |
+| `GET` | `/health` | Liveness + dataset counts |
+
+Error responses use `{ error: { code, message, ... } }` without stack traces:
+
+- `400` `invalid_search_params`
+- `404` `finding_not_found`
+- `409` `ambiguous_finding_id` (bare conflicting source ID; includes `candidateIds`)
+
+Suffixed IDs contain `#` — clients must request them percent-encoded (e.g. `/api/findings/F-10578%231`).
 
 ## Stack
 
