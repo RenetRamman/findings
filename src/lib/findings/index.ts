@@ -23,6 +23,11 @@ export {
   type SearchResponse,
 } from "./search.js";
 export type { MatchField, MatchSpan } from "./text-match.js";
+export type {
+  PublicFinding,
+  PublicSearchHit,
+  PublicSearchResponse,
+} from "./public.js";
 export {
   FINDING_TYPES,
   type CaseSummary,

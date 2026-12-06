@@ -10,7 +10,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      "/api": "http://127.0.0.1:3000",
+      // Trailing slash so `/api.ts` is not proxied away from Vite.
+      "/api/": "http://127.0.0.1:3000",
       "/mcp": "http://127.0.0.1:3000",
       "/health": "http://127.0.0.1:3000",
     },
