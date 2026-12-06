@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { APP_NAME, APP_VERSION } from "../lib/app-info.js";
-import { FindingsLoadError } from "../lib/findings/index.js";
+import {
+  FindingsLoadError,
+  createFindingsService,
+} from "../lib/findings/index.js";
+import { createApp } from "./app.js";
 import { loadFindingsRepository } from "./load-findings.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -17,18 +21,17 @@ const FINDINGS_PATH =
 const CLIENT_DIST = path.resolve(__dirname, "../../dist/client");
 
 async function main(): Promise<void> {
-  const findings = await loadFindingsRepository(FINDINGS_PATH);
+  const repository = await loadFindingsRepository(FINDINGS_PATH);
+  const service = createFindingsService(repository);
 
-  const app = express();
-
-  app.get("/health", (_req, res) => {
-    res.json({
-      status: "ok",
+  const app = createApp({
+    service,
+    health: {
       name: APP_NAME,
       version: APP_VERSION,
-      findings: findings.size,
-      cases: findings.listCases().length,
-    });
+      findings: repository.size,
+      cases: repository.listCases().length,
+    },
   });
 
   const clientReady = fs.existsSync(path.join(CLIENT_DIST, "index.html"));
@@ -49,7 +52,7 @@ async function main(): Promise<void> {
 
   app.listen(PORT, HOST, () => {
     console.log(
-      `${APP_NAME} listening on http://${HOST}:${PORT} (${findings.size} findings loaded)`,
+      `${APP_NAME} listening on http://${HOST}:${PORT} (${repository.size} findings loaded)`,
     );
     if (!clientReady) {
       console.log(

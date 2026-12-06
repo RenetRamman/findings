@@ -23,8 +23,8 @@ Suggested commit: `feat: load and normalize findings without losing evidence`.
 Suggested commit: `feat: add deterministic findings search`.
 
 ## 4. REST API
-- [ ] Expose search, detail and optional case endpoints; validate inputs and define error responses.
-- [ ] Test request/response behavior and ambiguity handling using integration tests.
+- [x] Expose search, detail and optional case endpoints; validate inputs and define error responses.
+- [x] Test request/response behavior and ambiguity handling using integration tests.
 Suggested commit: `feat: expose findings HTTP API`.
 
 ## 5. MCP interface
