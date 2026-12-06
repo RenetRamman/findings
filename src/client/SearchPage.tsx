@@ -3,28 +3,28 @@ import { FINDING_TYPES } from "../lib/findings/types.js";
 import type { PublicSearchResponse } from "../lib/findings/public.js";
 import { ApiError, searchFindings } from "./findings-api.js";
 import { HighlightedText } from "./HighlightedText.js";
-import { detailHash } from "./routing.js";
+import { detailHash, searchHash } from "./routing.js";
 
 const PAGE_SIZE = 50;
 
 type SearchPageProps = {
-  initialQuery?: string;
-  initialType?: string;
+  q: string;
+  type: string;
+  offset: number;
 };
 
-export function SearchPage({
-  initialQuery = "",
-  initialType = "",
-}: SearchPageProps) {
+export function SearchPage({ q, type, offset }: SearchPageProps) {
   const formId = useId();
-  const [queryInput, setQueryInput] = useState(initialQuery);
-  const [typeInput, setTypeInput] = useState(initialType);
-  const [appliedQuery, setAppliedQuery] = useState(initialQuery);
-  const [appliedType, setAppliedType] = useState(initialType);
-  const [offset, setOffset] = useState(0);
+  const [queryInput, setQueryInput] = useState(q);
+  const [typeInput, setTypeInput] = useState(type);
   const [data, setData] = useState<PublicSearchResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setQueryInput(q);
+    setTypeInput(type);
+  }, [q, type]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,8 +33,8 @@ export function SearchPage({
 
     void searchFindings(
       {
-        q: appliedQuery,
-        type: appliedType || undefined,
+        q,
+        type: type || undefined,
         limit: PAGE_SIZE,
         offset,
       },
@@ -60,13 +60,15 @@ export function SearchPage({
       });
 
     return () => controller.abort();
-  }, [appliedQuery, appliedType, offset]);
+  }, [q, type, offset]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setOffset(0);
-    setAppliedQuery(queryInput.trim());
-    setAppliedType(typeInput);
+    window.location.hash = searchHash({
+      q: queryInput.trim(),
+      type: typeInput,
+      offset: 0,
+    });
   }
 
   const total = data?.total ?? 0;
@@ -102,9 +104,9 @@ export function SearchPage({
             onChange={(event) => setTypeInput(event.target.value)}
           >
             <option value="">All types</option>
-            {FINDING_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
+            {FINDING_TYPES.map((findingType) => (
+              <option key={findingType} value={findingType}>
+                {findingType}
               </option>
             ))}
           </select>
@@ -165,14 +167,26 @@ export function SearchPage({
           <button
             type="button"
             disabled={!canPrev}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            onClick={() =>
+              (window.location.hash = searchHash({
+                q,
+                type,
+                offset: Math.max(0, offset - PAGE_SIZE),
+              }))
+            }
           >
             Previous
           </button>
           <button
             type="button"
             disabled={!canNext}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
+            onClick={() =>
+              (window.location.hash = searchHash({
+                q,
+                type,
+                offset: offset + PAGE_SIZE,
+              }))
+            }
           >
             Next
           </button>

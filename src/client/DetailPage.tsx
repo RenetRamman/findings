@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import type { PublicFinding } from "../lib/findings/public.js";
 import { ApiError, getFinding } from "./findings-api.js";
-import { searchHash } from "./routing.js";
 
 type DetailPageProps = {
   id: string;
+  backHref: string;
 };
 
-export function DetailPage({ id }: DetailPageProps) {
+export function DetailPage({ id, backHref }: DetailPageProps) {
   const [finding, setFinding] = useState<PublicFinding | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function DetailPage({ id }: DetailPageProps) {
   return (
     <section aria-labelledby="detail-heading">
       <p>
-        <a href={searchHash()}>← Back to search</a>
+        <a href={backHref}>← Back to search</a>
       </p>
       <h2 id="detail-heading">Finding detail</h2>
 
