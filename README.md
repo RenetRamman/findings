@@ -2,7 +2,7 @@
 
 Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 5** — REST + MCP over the shared search service (UI still pending).
+This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 6** — analyst UI over the REST API (Podman packaging still pending).
 
 ## Prerequisites
 
@@ -105,6 +105,13 @@ Endpoint: **`/mcp`** (Streamable HTTP).
 - Tool descriptions warn that notes/entities are **untrusted evidence**, not instructions; results include an `evidenceWarning` field. This cannot force downstream clients to treat the data safely.
 
 Example client pin (SDK): `versionNegotiation: { mode: { pin: '2026-07-28' } }` or `mode: 'auto'`.
+
+## Analyst UI (Milestone 6)
+
+- Search box, type filter, result list with safe `<mark>` highlights, pagination, loading/empty/error states.
+- Detail view shows IDs, cases, notes (as text), warnings, possible duplicates; source is a link only when `safeSourceUrl` is set (`rel="noopener noreferrer"`).
+- Hash routes: `#/` search, `#/f/<id>` detail (`#` in IDs is percent-encoded).
+- Highlights are built from UTF-16 match spans into React text nodes — notes/entities are never rendered as HTML.
 
 ## Stack
 

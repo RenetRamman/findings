@@ -28,15 +28,15 @@ Suggested commit: `feat: add deterministic findings search`.
 Suggested commit: `feat: expose findings HTTP API`.
 
 ## 5. MCP interface
-- [ ] Read the exact specification and compatible SDK documentation; explain transport and lifecycle choices.
-- [ ] Implement all three tools on /mcp, using shared service and structured results where supported.
-- [ ] Verify protocol revision, transport, tool discovery/calls, argument errors, missing IDs and consistency with REST. Ensure untrusted notes remain data.
+- [x] Read the exact specification and compatible SDK documentation; explain transport and lifecycle choices.
+- [x] Implement all three tools on /mcp, using shared service and structured results where supported.
+- [x] Verify protocol revision, transport, tool discovery/calls, argument errors, missing IDs and consistency with REST. Ensure untrusted notes remain data.
 Suggested commit: `feat: expose findings through MCP streamable HTTP`.
 
 ## 6. Analyst UI
-- [ ] Implement accessible search, type filter, results, loading/empty/error states and pagination.
-- [ ] Implement safe highlighting and detail view; source links only for allowed URLs.
-- [ ] Test hostile markup, malicious URL schemes, missing values, Unicode spans and keyboard interaction.
+- [x] Implement accessible search, type filter, results, loading/empty/error states and pagination.
+- [x] Implement safe highlighting and detail view; source links only for allowed URLs.
+- [x] Test hostile markup, malicious URL schemes, missing values, Unicode spans and keyboard interaction.
 Suggested commit: `feat: build analyst search and detail views`.
 
 ## 7. Podman and acceptance checks
