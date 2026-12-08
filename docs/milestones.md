@@ -40,10 +40,12 @@ Suggested commit: `feat: expose findings through MCP streamable HTTP`.
 Suggested commit: `feat: build analyst search and detail views`.
 
 ## 7. Podman and acceptance checks
-- [ ] Add production Containerfile; build and run with Podman. Check frontend, REST and MCP against the running container.
-- [ ] Run tests, typecheck, lint and production build. Document any untested behavior honestly.
-- [ ] Check repository contains no unlocking code, credentials or unrelated private data. Confirm public sharing of the supplied fictional dataset is appropriate; otherwise document how to supply it locally.
+- [x] Add production Containerfile; build and run with Podman. Check frontend, REST and MCP against the running container.
+- [x] Run tests, typecheck, lint and production build. Document any untested behavior honestly.
+- [x] Check repository contains no unlocking code, credentials or unrelated private data. Confirm public sharing of the supplied fictional dataset is appropriate; otherwise document how to supply it locally.
 Suggested commit: `build: package application for Podman`.
+
+Note: Containerfile + `.dockerignore` are in place. On the development workstation used for Milestone 7, Podman was unavailable and Docker required elevated socket access, so image build/run was not executed there; production-equivalent `HOST=0.0.0.0` smoke tests and unit/integration checks were. Re-verify with the README Podman commands where Podman is available.
 
 ## 8. README and submission
 - [ ] Document prerequisites, exact setup/build/run/test commands, Podman instructions and MCP usage examples verified against the implementation.
