@@ -1,6 +1,6 @@
 # Dataset audit
 
-Observed from the supplied `findings.json`, parsed in full. This is a baseline analysis, not a claim that the application already handles these issues.
+Observed from the supplied `findings.json`, parsed in full. Handling for these issues is implemented as described in the root README; this file remains the audit trail of what was found in the data.
 
 ## Structure and counts
 

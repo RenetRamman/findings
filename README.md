@@ -1,13 +1,13 @@
 # Findings Explorer
 
-Read-only OSINT findings explorer for a recruitment exercise. Search and browse artifacts over HTTP, with an MCP interface planned on `/mcp`.
+Read-only OSINT findings explorer for a recruitment exercise: search and browse artifacts in a small web UI, over a REST API, and through an MCP interface on `/mcp` (protocol revision **2026-07-28**).
 
-This README will grow with architecture decisions and data-handling notes as milestones land. Current status: **Milestone 6** — analyst UI over the REST API (Podman packaging still pending).
+Status: **complete** against [docs/assignment.md](docs/assignment.md). Planning notes live under `docs/`; this README describes what was actually built.
 
 ## Prerequisites
 
-- Node.js 20+
-- npm 10+
+- Node.js **20+** and npm **10+**
+- **Podman** (required deployment path for the assignment)
 
 ## Setup
 
@@ -15,7 +15,7 @@ This README will grow with architecture decisions and data-handling notes as mil
 npm install
 ```
 
-Place the supplied dataset at `data/findings.json` (already present in this workspace). Do not overwrite it.
+Dataset path: `data/findings.json` (1,032 fictional records; `_meta.description` says so). Do not overwrite or “clean” the file. It is intentional assignment input and fine to keep in a public repository for this exercise.
 
 ## Development
 
@@ -23,12 +23,14 @@ Place the supplied dataset at `data/findings.json` (already present in this work
 npm run dev
 ```
 
-- Vite UI (use this in development): `http://127.0.0.1:5173` — proxies `/api`, `/mcp`, `/health` to the API
-- API / health: `http://127.0.0.1:3000/health`
+| Surface | URL |
+|---|---|
+| Vite UI (use this in development) | http://127.0.0.1:5173 |
+| API / MCP / health (Express) | http://127.0.0.1:3000 |
 
-The Express process does not serve the React source in development. Open the Vite URL for the UI. After `npm run build`, `npm start` serves the built UI from the same origin as the API.
+Vite proxies `/api/`, `/mcp`, and `/health` to the API. Open the Vite URL for the UI during development.
 
-Or run sides separately: `npm run dev:server`, `npm run dev:client`.
+Separate processes: `npm run dev:server`, `npm run dev:client`.
 
 ## Checks
 
@@ -39,81 +41,188 @@ npm test
 npm run build
 ```
 
-Production start after build: `npm start` (serves API and built UI from `dist/`).
+After a build, production-style local start:
 
-## Layout
+```bash
+npm start
+```
 
-Single package:
+Defaults: `HOST=127.0.0.1`, `PORT=3000`, `FINDINGS_PATH=data/findings.json`. Override with environment variables as needed. `npm start` serves the built UI from `dist/client` on the same origin as the API.
 
-- `src/server` — Express HTTP server (loads findings at startup)
-- `src/client` — React + Vite UI
-- `src/lib/findings` — validation, normalization, in-memory repository
-- `data/findings.json` — immutable input evidence
-- `docs/` — assignment, audit, architecture, milestones
+## Podman
 
-## Data handling (Milestone 2)
+One multi-stage image serves the **UI**, **REST API**, and **MCP** on port **3000**. The dataset is baked in at `/app/data/findings.json`. The process runs as a non-root user with `HOST=0.0.0.0`.
 
-- Validate with Zod; fail startup on unsupported/malformed input rather than dropping rows.
-- Preserve original fields; derived display/search values are separate (`entity` trimmed, types/case IDs normalized, timestamps as UTC ISO).
-- Conflicting source IDs (`F-10578`, `F-10401`) get unique application IDs (`…#1`, `…#2`); bare source ID lookup is ambiguous.
-- Absolute http(s) URLs become `safeSourceUrl`; other schemes/values stay as text only.
-- Near-duplicate observations are retained and flagged via `possibleDuplicateIds` + a `possible_duplicate` warning (audit heuristic: trimmed type/entity, URL without `utm_` / trailing slash, UTC instant, original case value, notes). This is not evidence identity and never merges rows.
-- Override dataset path with `FINDINGS_PATH` if needed.
+```bash
+podman build -t findings -f Containerfile .
+podman run --rm -p 3000:3000 --name findings findings
+```
 
-## Search semantics (Milestone 3)
+Stop with `Ctrl+C` in that terminal, or `podman stop findings` from another.
 
-- Whole-query literal substring over **entity** and **notes** (no multi-term AND, no stemming/translation/fuzzy).
-- Case-insensitive Unicode matching; optional accent folding (e.g. `ookull` ≈ `Öökull`) as retrieval convenience only.
+Then:
+
+- UI: http://127.0.0.1:3000
+- Health: http://127.0.0.1:3000/health
+- Search: http://127.0.0.1:3000/api/findings?q=ookull&limit=5
+- MCP: http://127.0.0.1:3000/mcp — use `127.0.0.1` / `localhost` so the demo Host/Origin guards accept the request
+
+Optional alternate dataset:
+
+```bash
+podman run --rm -p 3000:3000 \
+  -e FINDINGS_PATH=/data/findings.json \
+  -v "$PWD/data/findings.json:/data/findings.json:ro" \
+  findings
+```
+
+Verified on Podman **5/6.x**: image build, `/health` (1032 findings / 40 cases), search API, built UI HTML, MCP initialize + tool list + `search_findings` on revision `2026-07-28`.
+
+## Architecture decisions
+
+```text
+JSON -> Zod validation -> normalization -> in-memory repository
+                                              |
+                                       FindingsService
+                                        /            \
+                                   REST API      MCP tools
+                                      |
+                                   React UI
+```
+
+| Decision | Choice | Why |
+|---|---|---|
+| Runtime data store | In-memory repository loaded once at startup | ~280 KiB / 1,032 rows; linear scan is simple, deterministic, and fast enough; no DB or write path required |
+| Search | Shared `FindingsService` for REST and MCP | One ranking/filter/pagination contract; avoids UI vs MCP drift |
+| HTTP | Express 5 | Straightforward static + REST + MCP mount; official MCP Node/Express adapters |
+| UI | React 19 + Vite | Small SPA; hash routing; Vite proxy in development |
+| Validation | Zod at the data boundary | Fail startup on unsupported shapes rather than silently dropping evidence |
+| Production packaging | Single multi-stage `Containerfile` | Assignment requires Podman; one port for UI + API + MCP |
+| Auth / persistence / AI | Out of scope | Not requested; demo binds locally and is read-only |
+
+Layout:
+
+- `src/server` — Express entry, REST, MCP adapter, serialization
+- `src/client` — analyst UI
+- `src/lib/findings` — schema, normalize, repository, search, public types
+- `data/findings.json` — immutable input
+- `Containerfile` / `.dockerignore` — production image
+- `docs/` — assignment text, dataset audit, architecture notes, milestones
+
+## Data handling (assumptions and compromises)
+
+The JSON is messy on purpose. Observed issues and chosen behavior (see also [docs/data-analysis.md](docs/data-analysis.md)):
+
+| Issue | Behavior |
+|---|---|
+| Conflicting source IDs (`F-10578`, `F-10401`) | Every conflicting occurrence gets a deterministic application ID (`…#1`, `…#2`); `originalId` preserved; bare ID lookup returns `409 ambiguous_finding_id` with `candidateIds` |
+| Missing / null notes | Nullable; searchable only when present |
+| Entity whitespace | Trimmed for display/search; original retained |
+| Messy types (` Domain `, `ipv4`, `url`, …) | Normalized label + `originalType`; discrepancies flagged; no silent “correct” reclassification of entity shape |
+| Case strings / arrays / null | Normalized to `caseIds[]`; null → unassigned; multi-case counted per case |
+| Timestamps (UTC string, offset string, ms integer) | Normalized to UTC ISO for sorting/display; original retained; unsupported formats fail validation |
+| Non-http(s) / empty sources | Kept as text; only absolute `http:`/`https:` become clickable `safeSourceUrl` |
+| Near-duplicates (incl. F-20000–F-20029) | All rows kept; `possibleDuplicateIds` + warning from a documented heuristic — **not** merge, **not** evidence identity |
+| Markup / prompt-injection-like notes | Rendered as text only; MCP results carry an `evidenceWarning` |
+
+Stability caveat: application ID suffixes for conflicts are occurrence-based for this file; reordering the JSON could change suffixes. Documented limitation, acceptable for a fixed dataset.
+
+## Search semantics
+
+- Fields: **entity** and **notes** (whole-query literal substring after trim).
+- No multi-term AND, stemming, translation, or fuzzy matching.
+- Case-insensitive Unicode; optional **accent folding** (e.g. `ookull` ≈ `Öökull`) as retrieval convenience only — not identity.
 - Ranking: exact entity → entity prefix → entity substring → notes; accent-sensitive before accent-folded within a class; then `observedAt` descending, then `id`.
-- Empty/whitespace query browses all findings (filters still apply). Default page size 50, max 100.
-- Match spans are UTF-16 offsets into the original display strings (not into folded text).
-- Limitation: English `phishing` does not match Estonian `õngitsus`.
+- Empty query browses all findings (filters still apply). Default limit **50**, max **100**.
+- Match spans are UTF-16 offsets into **original** display strings for safe UI highlights.
+- **Limitation:** English `phishing` does not match Estonian `õngitsus` (no cross-language lexicon).
 
-## REST API (Milestone 4)
+## REST API
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/findings?q=&type=&caseId=&limit=&offset=` | Search / browse |
 | `GET` | `/api/findings/:id` | Detail by application ID |
-| `GET` | `/api/cases` | Normalized case list with counts |
-| `GET` | `/health` | Liveness + dataset counts |
+| `GET` | `/api/cases` | Normalized cases with counts |
+| `GET` | `/health` | Liveness + counts |
 
-Error responses use `{ error: { code, message, ... } }` without stack traces:
+Errors: `{ error: { code, message, ... } }` without stack traces — `400 invalid_search_params`, `404 finding_not_found`, `409 ambiguous_finding_id`.
 
-- `400` `invalid_search_params`
-- `404` `finding_not_found`
-- `409` `ambiguous_finding_id` (bare conflicting source ID; includes `candidateIds`)
+IDs with `#` must be percent-encoded (e.g. `/api/findings/F-10578%231`).
 
-Suffixed IDs contain `#` — clients must request them percent-encoded (e.g. `/api/findings/F-10578%231`).
+## MCP
 
-## MCP (Milestone 5)
-
-Endpoint: **`/mcp`** (Streamable HTTP).
+Endpoint: **`/mcp`** (Streamable HTTP), revision **2026-07-28**.
 
 | Tool | Purpose |
 |---|---|
-| `search_findings` | Free-text search / browse (`q`, optional `type`, `caseId`, `limit`, `offset`) |
+| `search_findings` | Free-text search (`q`, optional `type`, `caseId`, `limit`, `offset`) |
 | `get_finding` | Detail by application `id` |
 | `list_cases` | Normalized cases with counts |
 
-**Transport / lifecycle choices**
+Implementation notes:
 
-- Official MCP TypeScript SDK **v2** `createMcpHandler` serves protocol revision **2026-07-28** per request (stateless factory; also accepts legacy clients by default).
-- Mounted on Express with `toNodeHandler` from `@modelcontextprotocol/node`.
-- Localhost **Host** and **Origin** validation sit in front of `/mcp` (DNS rebinding protection for the demo bind).
-- Tools close over the same in-memory `FindingsService` as REST.
-- Tool descriptions warn that notes/entities are **untrusted evidence**, not instructions; results include an `evidenceWarning` field. This cannot force downstream clients to treat the data safely.
+- Official MCP TypeScript SDK v2 `createMcpHandler` + `toNodeHandler` on Express.
+- Same `FindingsService` as REST.
+- Localhost Host/Origin validation in front of `/mcp` (DNS-rebinding protection for the demo).
+- Notes/entities are **untrusted evidence**, not instructions; structured results include `evidenceWarning`. That cannot force downstream clients to behave safely.
 
-Example client pin (SDK): `versionNegotiation: { mode: { pin: '2026-07-28' } }` or `mode: 'auto'`.
+SDK client example (verified against a running server):
 
-## Analyst UI (Milestone 6)
+```js
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 
-- Search box, type filter, result list with safe `<mark>` highlights, pagination, loading/empty/error states.
-- Detail view shows IDs, cases, notes (as text), warnings, possible duplicates; source is a link only when `safeSourceUrl` is set (`rel="noopener noreferrer"`).
-- Hash routes: `#/` search, `#/f/<id>` detail (`#` in IDs is percent-encoded).
-- Highlights are built from UTF-16 match spans into React text nodes — notes/entities are never rendered as HTML.
+const transport = new StreamableHTTPClientTransport(
+  new URL("http://127.0.0.1:3000/mcp"),
+);
+const client = new Client(
+  { name: "example", version: "0.1.0" },
+  { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+);
+await client.connect(transport);
+console.log(await client.listTools());
+console.log(
+  await client.callTool({
+    name: "search_findings",
+    arguments: { q: "Öökull", limit: 5 },
+  }),
+);
+await client.close();
+```
+
+## Analyst UI
+
+- Search box, type filter, highlighted results, pagination, loading / empty / error states.
+- Detail view: IDs, cases, notes (text), warnings, possible duplicates; source link only when `safeSourceUrl` is set (`rel="noopener noreferrer"`).
+- Hash routes keep search state: `#/?q=&type=&offset=`; detail `#/f/<id>` (encode `#` in IDs). Back/header restore the last search hash.
+- Highlights use match spans → React text + `<mark>`; never `dangerouslySetInnerHTML`.
+
+## Assignment checklist
+
+| Requirement | Status |
+|---|---|
+| Load JSON; free-text search on entity and notes; justify storage/search | Done — in-memory load + shared service (see Architecture) |
+| HTTP API for the UI; optional filters; fetch by id | Done — `/api/findings`, type/case filters, detail by id |
+| Analysts search in Estonian and English | Done — Unicode + accent fold; no translation dictionary |
+| MCP: `search_findings`, `get_finding`, `list_cases` on `/mcp`, Streamable HTTP, **2026-07-28** | Done |
+| UI: search, type filter, highlighted results | Done |
+| UI: detail with source link | Done — http(s) only |
+| Runs with Podman | Done — `Containerfile` |
+| README: setup/run, architecture, data assumptions | This file |
+| No squash; public repo + unlock code via application form | Process for the applicant — unlock code not stored in the repo |
 
 ## Stack
 
 - Express 5, React 19, Vite, Zod, Vitest, TypeScript (strict)
-- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `express`, `node`, `client` for tests) targeting protocol revision **2026-07-28**
+- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `express`, `node`; `client` for tests/examples)
+- Spec: https://modelcontextprotocol.io/specification/2026-07-28
+
+## Security boundaries
+
+- Findings are untrusted text; no raw HTML, no auto-fetch/preview of sources.
+- MCP tool output is data, not authority over the host model/client.
+- Request validation and bounded page sizes; generic 500 bodies (no stacks to clients).
+- No authentication: suitable for a localhost demo only. A real investigative deployment would need access control and stronger network posture.
